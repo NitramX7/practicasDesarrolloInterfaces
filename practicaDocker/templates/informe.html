@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block titulo %}Informe de Incidencias{% endblock %}
+
+{% block contenido %}
+
+<div class="summary-stats">
+    <div class="stat-box">
+        <div class="stat-value">{{ resumen.total }}</div>
+        <div>Total</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{ resumen.resueltas }}</div>
+        <div>Resueltas</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{ resumen.porcentaje_resueltas }}%</div>
+        <div>Tasa Resolución</div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card">
+    <h3>Filtros</h3>
+    <form action="/informe" method="get" style="display: flex; gap: 1rem; align-items: end;">
+        <div>
+            <label>Categoría:</label><br>
+            <select name="categoria" style="padding: 5px; width: 150px;">
+                <option value="">Todas</option>
+                <option value="hardware" {% if filters.categoria == 'hardware' %}selected{% endif %}>Hardware</option>
+                <option value="software" {% if filters.categoria == 'software' %}selected{% endif %}>Software</option>
+                <option value="red" {% if filters.categoria == 'red' %}selected{% endif %}>Red</option>
+            </select>
+        </div>
+        <div>
+            <label>Gravedad Mínima:</label><br>
+            <input type="number" name="min_gravedad" min="1" max="5" value="{{ filters.min_gravedad }}" style="padding: 5px; width: 80px;">
+        </div>
+        <div>
+            <button type="submit" class="btn">Filtrar</button>
+            <a href="/informe" class="btn" style="background: #95a5a6; margin-left: 5px;">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Charts -->
+<div class="grid-2">
+    <div class="card">
+        <h3>Por Categoría</h3>
+        <canvas id="categoryChart"></canvas>
+    </div>
+    <div class="card">
+        <h3>Por Gravedad (Modificación)</h3>
+        <p style="font-size: 0.9em; color: #666;">
+            <strong>Explicación:</strong> Se añade este gráfico para visualizar la distribución de severidad de las incidencias seleccionadas.
+        </p>
+        <canvas id="severityChart"></canvas>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="card">
+    <h3>Listado de Incidencias</h3>
+    {% if incidencias %}
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>Categ.</th>
+                <th>Grav.</th>
+                <th>Descripción</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inc in incidencias %}
+            <tr>
+                <td>{{ inc.id }}</td>
+                <td>{{ inc.timestamp }}</td>
+                <td>{{ inc.categoria|capitalize }}</td>
+                <td>
+                    {% if inc.gravedad >= 4 %} <span class="badge bg-red">{{ inc.gravedad }}</span>
+                    {% elif inc.gravedad == 3 %} <span class="badge bg-orange">{{ inc.gravedad }}</span>
+                    {% else %} <span class="badge bg-green">{{ inc.gravedad }}</span> {% endif %}
+                </td>
+                <td>{{ inc.descripcion }}</td>
+                <td>
+                    {% if inc.estado == 'resuelta' %} <span class="badge bg-green">Resuelta</span>
+                    {% else %} <span class="badge bg-yellow">Abierta</span> {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No hay datos con los filtros actuales.</p>
+    {% endif %}
+</div>
+
+<script>
+    // Data from Python
+    const chartData = {{ chart_data | tojson }};
+
+    // Chart 1: Category
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: chartData.cat_labels,
+            datasets: [{
+                data: chartData.cat_values,
+                backgroundColor: ['#3498db', '#9b59b6', '#e74c3c', '#2ecc71']
+            }]
+        }
+    });
+
+    // Chart 2: Severity
+    new Chart(document.getElementById('severityChart'), {
+        type: 'bar',
+        data: {
+            labels: chartData.sev_labels,
+            datasets: [{
+                label: 'Cantidad',
+                data: chartData.sev_values,
+                backgroundColor: '#e67e22'
+            }]
+        },
+        options: {
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+</script>
+
+{% endblock %}
